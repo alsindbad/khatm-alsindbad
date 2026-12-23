@@ -1,59 +1,79 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#7b2638">
 <title>ختم السندباد</title>
 <style>
-:root{--wine:#7b2638;--cream:#fbf7f1;--ink:#2d2022;--muted:#76696a}
-*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
-main{max-width:520px;margin:auto;padding:28px 18px 48px}.brand{text-align:center;padding:28px 12px 20px}
-.logo{width:76px;height:76px;border-radius:24px;background:var(--wine);color:white;display:grid;place-items:center;margin:0 auto 14px;font-size:32px;font-weight:800}
-h1{margin:0;color:var(--wine);font-size:29px} .sub{color:var(--muted);margin-top:8px}
-.card{background:white;border:1px solid #eadfe0;border-radius:22px;padding:22px;margin:18px 0;box-shadow:0 8px 26px #4d27300b}
-h2{font-size:19px;margin:0 0 14px}
-label{display:block;font-size:14px;margin:14px 0 7px}
-input{width:100%;padding:14px;border:1px solid #d9cccd;border-radius:12px;font-size:16px;background:#fff}
-button{width:100%;border:0;border-radius:13px;background:var(--wine);color:white;font-size:16px;font-weight:700;padding:15px;margin-top:18px}
-.note{font-size:13px;color:var(--muted);line-height:1.8}.stamps{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0}
-.stamp{aspect-ratio:1;border:1px solid #dfcdd0;border-radius:50%;display:grid;place-items:center;color:#b7a4a7;font-weight:700}
-.stamp.filled{background:var(--wine);border-color:var(--wine);color:#fff}
-.hidden{display:none}.status{padding:12px;border-radius:12px;background:#f6eeee;color:var(--wine);line-height:1.7}
-footer{text-align:center;color:var(--muted);font-size:12px;margin-top:28px}
+*{box-sizing:border-box}
+body{margin:0;background:#fbf7f1;color:#302326;font-family:Arial,sans-serif}
+header{text-align:center;padding:30px 15px;background:#7b2638;color:white}
+.logo{width:65px;height:65px;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;margin:auto;font-size:35px}
+header h1{margin:12px 0 5px}
+header p{margin:0;color:#f3dfe1}
+main{max-width:430px;margin:25px auto;padding:0 16px}
+.card{background:white;border:1px solid #eadde0;border-radius:20px;padding:22px;box-shadow:0 5px 20px #42202a0c}
+h2{text-align:center;color:#7b2638;margin-top:0}
+.description{text-align:center;line-height:1.8;color:#77666a}
+.stamps{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin:25px 0}
+.stamp{aspect-ratio:1;border:2px dashed #c7a8ad;border-radius:50%;display:grid;place-items:center;color:#b9a4a7;font-size:25px}
+.stamp.filled{background:#7b2638;color:white;border:2px solid #7b2638}
+.reward{text-align:center;background:#fbf0f0;border-radius:13px;padding:15px;color:#7b2638;line-height:1.8}
+label{display:block;margin:14px 0 7px;font-weight:bold}
+input{width:100%;padding:14px;border:1px solid #ddcdd0;border-radius:10px;font-size:16px;background:#fff}
+button{width:100%;padding:15px;border:0;border-radius:11px;background:#7b2638;color:white;font-size:17px;font-weight:bold;margin-top:18px}
+button:active{opacity:.8}
+footer{text-align:center;padding:25px;color:#927e82;font-size:13px}
+#message{text-align:center;margin-top:12px;color:#7b2638}
 </style>
 </head>
 <body>
-<main>
-<header class="brand">
-  <div class="logo">س</div>
-  <h1>ختم السندباد</h1>
-  <div class="sub">كل زيارة أقرب لمكافأتك ❤️</div>
+<header>
+<div class="logo">س</div>
+<h1>ختم السندباد</h1>
+<p>كل عملية شراء تقرّبك من مكافأتك ❤️</p>
 </header>
+<main>
 <section class="card">
-  <h2>بطاقتك الإلكترونية</h2>
-  <p class="note">اجمعي 6 أختام، واحصلي على خصم 15% على فاتورتك التالية. كل فاتورة بقيمة 15 دينار أو أكثر تمنحك ختمًا واحدًا.</p>
-  <div class="stamps" aria-label="ستة أختام">
-    <div class="stamp">1</div><div class="stamp">2</div><div class="stamp">3</div>
-    <div class="stamp">4</div><div class="stamp">5</div><div class="stamp">6</div>
-  </div>
-  <div class="status">هذه نسخة أولية للتصميم. التسجيل وإضافة الأختام والخصومات لن تعمل قبل ربط قاعدة البيانات وإعداد صلاحياتها.</div>
+<h2>بطاقتك الإلكترونية</h2>
+<p class="description">اجمعي أختامك مع كل فاتورة بقيمة 15 دينار أو أكثر.</p>
+<div class="stamps" id="stamps"></div>
+<div class="reward">
+<strong>🎁 مكافأتك</strong><br>
+بعد جمع 6 أختام، احصلي على خصم 15% على فاتورتك التالية.
+</div>
 </section>
-<section class="card">
-  <h2>التسجيل</h2>
-  <form id="register">
-    <label for="name">الاسم</label><input id="name" name="name" autocomplete="name" required placeholder="اكتبي اسمك">
-    <label for="phone">رقم الهاتف</label><input id="phone" name="phone" autocomplete="tel" inputmode="tel" required placeholder="07XXXXXXXX">
-    <button type="submit">إنشاء بطاقتي</button>
-  </form>
-  <p class="note">لن نطلب منك إعادة كتابة بياناتك في كل زيارة بعد إعداد طريقة الدخول الآمنة.</p>
+<section class="card" style="margin-top:20px">
+<h2>إنشاء بطاقتي</h2>
+<p class="description">سجّلي بياناتك للانضمام إلى برنامج ختم السندباد.</p>
+<form id="register">
+<label for="name">الاسم</label>
+<input id="name" required placeholder="اكتبي اسمك">
+<label for="phone">رقم الهاتف</label>
+<input id="phone" required type="tel" placeholder="07XXXXXXXX">
+<button type="submit">إنشاء بطاقتي</button>
+</form>
+<div id="message"></div>
 </section>
-<footer>السندباد للأحذية والشنط · برنامج الولاء</footer>
 </main>
+<footer>السندباد للأحذية والشنط ❤️</footer>
 <script>
+const stamps=document.getElementById('stamps');
+for(let i=0;i<6;i++){
+ const item=document.createElement('div');
+ item.className='stamp';
+ item.textContent='★';
+ stamps.appendChild(item);
+}
 document.getElementById('register').addEventListener('submit',function(e){
  e.preventDefault();
- alert('هذه نسخة تصميم أولية فقط. التسجيل الفعلي سيتفعّل بعد ربط Supabase وإعداد التحقق.');
+ const name=document.getElementById('name').value.trim();
+ const phone=document.getElementById('phone').value.trim();
+ if(!name||!phone)return;
+ document.getElementById('message').textContent=
+ 'أهلاً '+name+' ❤️ تم استلام بياناتك في هذه النسخة التجريبية.';
 });
 </script>
 </body>
