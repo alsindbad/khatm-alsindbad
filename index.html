@@ -44,14 +44,14 @@ button:disabled{opacity:.6}
 </div>
 
 <div id="linkArea">
-<p class="note">أدخلي رقم تلفونك المسجّل لربط بطاقتك بهذا الجهاز مرة واحدة.</p>
+<p class="note">أدخلي رقم تلفونك المسجّل لربط بطاقتك بهذا الجهاز.</p>
 <input id="linkPhone" type="tel" placeholder="رقم الهاتف المسجل">
 <button id="linkBtn" onclick="linkAccount()">ربط بطاقتي</button>
 <button class="secondary" onclick="showRegister()">رجوع للتسجيل</button>
 </div>
 
 <div id="accountArea">
-<p class="note">بطاقتك محفوظة على هذا الجهاز ❤️</p>
+<p class="note" id="storageNote">بطاقتك الإلكترونية من السندباد ❤️</p>
 <button id="refreshBtn" onclick="loadSavedStamps()">تحديث الأختام</button>
 <button class="secondary" onclick="changeDevice()">تغيير الحساب على هذا الجهاز</button>
 </div>
@@ -76,59 +76,21 @@ button:disabled{opacity:.6}
 
 <script>
 const db = supabase.createClient(
-"https://gsnywtezkdgoazfcrmhr.supabase.co",
-"sb_publishable_FAnSFtouonZIogNQ11Ya9Q_x18Yfft0"
+  "https://gsnywtezkdgoazfcrmhr.supabase.co",
+  "sb_publishable_FAnSFtouonZIogNQ11Ya9Q_x18Yfft0"
 );
 
 const STORAGE_KEY = "alsindbad_customer_phone";
 const message = document.getElementById("message");
 const result = document.getElementById("result");
 
-function getSavedPhone(){
-  try{
-    const saved=localStorage.getItem(STORAGE_KEY);
-    if(saved) return saved;
-  }catch(e){}
-
-  try{
-    const match=document.cookie.match(
-      new RegExp("(?:^|; )"+STORAGE_KEY+"=([^;]*)")
-    );
-    if(match) return decodeURIComponent(match[1]);
-  }catch(e){}
-
-  return null;
-}
-
-function savePhone(phone){
-  try{
-    localStorage.setItem(STORAGE_KEY,phone);
-  }catch(e){}
-
-  try{
-    document.cookie=STORAGE_KEY+"="+encodeURIComponent(phone)+
-      "; max-age=31536000; path=/; SameSite=Lax; Secure";
-  }catch(e){}
-
-  if(getSavedPhone()!==phone){
-    throw new Error("المتصفح لا يسمح بحفظ البطاقة. افتحي الرابط بمتصفح Chrome.");
-  }
-}
-
-function removeSavedPhone(){
-  try{localStorage.removeItem(STORAGE_KEY);}catch(e){}
-  try{
-    document.cookie=STORAGE_KEY+"=; max-age=0; path=/; SameSite=Lax; Secure";
-  }catch(e){}
-}
-
 function showArea(area){
-  document.getElementById("registerArea").style.display=
-    area==="register"?"block":"none";
-  document.getElementById("linkArea").style.display=
-    area==="link"?"block":"none";
-  document.getElementById("accountArea").style.display=
-    area==="account"?"block":"none";
+  document.getElementById("registerArea").style.display =
+    area==="register" ? "block":"none";
+  document.getElementById("linkArea").style.display =
+    area==="link" ? "block":"none";
+  document.getElementById("accountArea").style.display =
+    area==="account" ? "block":"none";
 }
 
 function showLink(){
@@ -148,6 +110,77 @@ function setBusy(busy){
     const btn=document.getElementById(id);
     if(btn) btn.disabled=busy;
   });
+}
+
+/* حفظ الرقم بأكثر من طريقة، بدون تعطيل فتح البطاقة */
+function getSavedPhone(){
+  try{
+    const value=localStorage.getItem(STORAGE_KEY);
+    if(value) return value;
+  }catch(e){}
+
+  try{
+    const item=document.cookie.split("; ").find(x=>
+      x.startsWith(STORAGE_KEY+"=")
+    );
+    if(item){
+      const value=decodeURIComponent(item.substring(STORAGE_KEY.length+1));
+      if(value) return value;
+    }
+  }catch(e){}
+
+  try{
+    const value=sessionStorage.getItem(STORAGE_KEY);
+    if(value) return value;
+  }catch(e){}
+
+  return null;
+}
+
+function savePhone(phone){
+  try{
+    localStorage.setItem(STORAGE_KEY,phone);
+    if(localStorage.getItem(STORAGE_KEY)===phone) return true;
+  }catch(e){}
+
+  try{
+    document.cookie=STORAGE_KEY+"="+encodeURIComponent(phone)+
+      "; path=/; max-age=31536000; SameSite=Lax; Secure";
+    if(getCookiePhone()===phone) return true;
+  }catch(e){}
+
+  try{
+    sessionStorage.setItem(STORAGE_KEY,phone);
+    if(sessionStorage.getItem(STORAGE_KEY)===phone) return true;
+  }catch(e){}
+
+  return false;
+}
+
+function getCookiePhone(){
+  try{
+    const item=document.cookie.split("; ").find(x=>
+      x.startsWith(STORAGE_KEY+"=")
+    );
+    return item ? decodeURIComponent(item.substring(STORAGE_KEY.length+1)) : null;
+  }catch(e){
+    return null;
+  }
+}
+
+function clearSavedPhone(){
+  try{localStorage.removeItem(STORAGE_KEY);}catch(e){}
+  try{sessionStorage.removeItem(STORAGE_KEY);}catch(e){}
+  try{
+    document.cookie=STORAGE_KEY+"=; path=/; max-age=0; SameSite=Lax; Secure";
+  }catch(e){}
+}
+
+function updateStorageMessage(saved){
+  const note=document.getElementById("storageNote");
+  note.textContent=saved
+    ? "بطاقتك محفوظة على هذا الجهاز ❤️"
+    : "بطاقتك مفتوحة الآن ❤️ احتفظي برقمك لربطها مرة أخرى عند الحاجة.";
 }
 
 async function getStamps(phone){
@@ -180,8 +213,8 @@ function displayStamps(stamps){
 
   document.getElementById("reward").textContent=
     stamps>=6
-    ?"مبروك! استحقيتِ خصم 15% على فاتورتك التالية 🎉"
-    :"باقيلك "+(6-stamps)+" أختام لتحصلي على خصم 15% ❤️";
+    ? "مبروك! استحقيتِ خصم 15% على فاتورتك التالية 🎉"
+    : "باقيلك "+(6-stamps)+" أختام لتحصلي على خصم 15% ❤️";
 
   result.style.display="block";
 }
@@ -190,13 +223,12 @@ async function loadSavedStamps(){
   const phone=getSavedPhone();
 
   if(!phone){
-    showRegister();
-    message.textContent="أهلاً فيكِ! سجّلي أو اربطي بطاقتك.";
+    showLink();
+    message.textContent="اربطي بطاقتك برقمك مرة واحدة.";
     return;
   }
 
   setBusy(true);
-  showArea("account");
   message.textContent="جاري تحميل أختامك...";
   result.style.display="none";
 
@@ -207,8 +239,11 @@ async function loadSavedStamps(){
       throw new Error("لم يتم العثور على البطاقة.");
     }
 
+    showArea("account");
     displayStamps(stamps);
+    updateStorageMessage(true);
     message.textContent="";
+
   }catch(error){
     message.textContent="تعذر تحميل البطاقة: "+error.message;
   }finally{
@@ -244,29 +279,11 @@ async function register(){
       throw error;
     }
 
-    // حفظ البطاقة فور نجاح التسجيل
-    try{
-      savePhone(phone);
-    }catch(saveError){
-      showArea("account");
-      displayStamps(0);
-      message.textContent=
-        "تم التسجيل بنجاح، لكن المتصفح لم يحفظ البطاقة. افتحي الرابط بمتصفح Chrome.";
-      return;
-    }
-
+    const saved=savePhone(phone);
     showArea("account");
     displayStamps(0);
+    updateStorageMessage(saved);
     message.textContent="تم التسجيل بنجاح ❤️";
-
-    // تحديث الأختام دون اعتبار فشله فشل تسجيل
-    try{
-      const stamps=await getStamps(phone);
-      if(stamps!==null) displayStamps(stamps);
-    }catch(refreshError){
-      message.textContent=
-        "تم تسجيلك بنجاح ❤️ يمكنكِ تحديث الأختام لاحقاً.";
-    }
 
   }catch(error){
     message.textContent="تعذر التسجيل: "+error.message;
@@ -284,9 +301,11 @@ async function linkAccount(){
   }
 
   setBusy(true);
-  message.textContent="جاري ربط البطاقة...";
+  message.textContent="جاري التحقق من البطاقة...";
+  result.style.display="none";
 
   try{
+    /* نتحقق من الرقم أولاً */
     const stamps=await getStamps(phone);
 
     if(stamps===null){
@@ -294,21 +313,27 @@ async function linkAccount(){
       return;
     }
 
-    savePhone(phone);
+    /* فشل الحفظ لا يمنع عرض البطاقة */
+    const saved=savePhone(phone);
+
     document.getElementById("linkPhone").value="";
     showArea("account");
     displayStamps(stamps);
-    message.textContent="تم ربط بطاقتك بنجاح ❤️";
+    updateStorageMessage(saved);
+
+    message.textContent=saved
+      ? "تم ربط بطاقتك بنجاح ❤️"
+      : "تم التحقق من بطاقتك وفتحها بنجاح ❤️ لكن تعذّر حفظ الرقم على الجهاز. قد تحتاجين ربطها مرة أخرى عند الزيارة القادمة.";
 
   }catch(error){
-    message.textContent="تعذر ربط البطاقة: "+error.message;
+    message.textContent="تعذر التحقق من البطاقة: "+error.message;
   }finally{
     setBusy(false);
   }
 }
 
 function changeDevice(){
-  removeSavedPhone();
+  clearSavedPhone();
   result.style.display="none";
   showLink();
   message.textContent="أدخلي رقم الحساب الجديد لربطه بهذا الجهاز.";
