@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -6,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>إدارة ختم السندباد</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#fbf7f1;color:#34252a;font-family:Arial}
@@ -20,13 +20,16 @@ button{border:0;background:#7b2638;color:white;cursor:pointer}
 .actions button{flex:1}
 small{color:#765d60}
 #message{overflow-wrap:anywhere;line-height:1.7}
+.latest{background:#f8edf0;padding:3px 8px;border-radius:6px;color:#7b2638;font-size:12px}
 </style>
 </head>
+
 <body>
 <header>
 <h2>ختم السندباد</h2>
 <p>لوحة الإدارة</p>
 </header>
+
 <main>
 <div class="card" id="login">
 <h3>دخول الإدارة</h3>
@@ -39,12 +42,14 @@ small{color:#765d60}
 <div id="dashboard" hidden>
 <div class="card">
 <h3>الزبائن</h3>
+<small>آخر زبونة مسحت QR تظهر أول القائمة تلقائياً</small>
 <input id="search" placeholder="ابحث بالاسم أو رقم الهاتف" oninput="renderCustomers()">
 <div id="customers"></div>
 </div>
 <button onclick="signOut()">تسجيل خروج</button>
 </div>
 </main>
+
 <script>
 const db = supabase.createClient(
 "https://gsnywtezkdgoazfcrmhr.supabase.co",
@@ -52,72 +57,110 @@ const db = supabase.createClient(
 );
 
 let allCustomers=[];
+let refreshTimer=null;
 
 async function signIn(){
- const msg=document.getElementById("message");
- msg.textContent="جاري الدخول...";
- const {error}=await db.auth.signInWithPassword({
-  email:document.getElementById("email").value.trim(),
-  password:document.getElementById("password").value
- });
- if(error){msg.textContent="خطأ الدخول: "+error.message;return;}
- await loadCustomers();
+const msg=document.getElementById("message");
+msg.textContent="جاري الدخول...";
+
+const {error}=await db.auth.signInWithPassword({
+email:document.getElementById("email").value.trim(),
+password:document.getElementById("password").value
+});
+
+if(error){
+msg.textContent="خطأ الدخول: "+error.message;
+return;
+}
+
+await loadCustomers();
+startAutoRefresh();
 }
 
 async function loadCustomers(){
- const {data,error}=await db.from("customers")
- .select("id,name,phone,stamps,created_at")
- .order("created_at",{ascending:false});
- if(error){
-  document.getElementById("message").textContent="خطأ تحميل الزبائن: "+error.message;
-  return;
- }
- allCustomers=data||[];
- document.getElementById("login").hidden=true;
- document.getElementById("dashboard").hidden=false;
- renderCustomers();
+const {data,error}=await db.from("customers")
+.select("id,name,phone,stamps,created_at,last_seen_at")
+.order("last_seen_at",{ascending:false,nullsFirst:false})
+.order("created_at",{ascending:false});
+
+if(error){
+document.getElementById("message").textContent=
+"خطأ تحميل الزبائن: "+error.message;
+return;
+}
+
+allCustomers=data||[];
+
+document.getElementById("login").hidden=true;
+document.getElementById("dashboard").hidden=false;
+
+renderCustomers();
+}
+
+function startAutoRefresh(){
+if(refreshTimer)clearInterval(refreshTimer);
+refreshTimer=setInterval(async()=>{
+const {data}=await db.auth.getSession();
+if(data.session)await loadCustomers();
+},5000);
 }
 
 function renderCustomers(){
- const q=document.getElementById("search").value.trim().toLowerCase();
- const list=allCustomers.filter(c=>
-  (c.name||"").toLowerCase().includes(q)||(c.phone||"").includes(q)
- );
- document.getElementById("customers").innerHTML=list.map(c=>`
- <div class="customer">
- <b>${escapeHTML(c.name||"بدون اسم")}</b><br>
- <small>${escapeHTML(c.phone||"")}</small>
- <p>الأختام: <b>${Number(c.stamps)||0} / 6</b></p>
- ${(Number(c.stamps)||0)>=6?'<b>🎉 تستحق خصم 15%</b>':''}
- <div class="actions">
- <button onclick="changeStamp('${c.id}',1)">إضافة ختم +</button>
- <button onclick="changeStamp('${c.id}',-1)">إزالة ختم −</button>
- </div>
- </div>`).join("")||"لا يوجد زبائن";
+const q=document.getElementById("search").value.trim().toLowerCase();
+
+const list=allCustomers.filter(c=>
+(c.name||"").toLowerCase().includes(q)||
+(c.phone||"").includes(q)
+);
+
+document.getElementById("customers").innerHTML=list.map((c,i)=>`
+<div class="customer">
+${i===0?'<span class="latest">آخر مسح QR</span><br><br>':''}
+<b>${escapeHTML(c.name||"بدون اسم")}</b><br>
+<small>${escapeHTML(c.phone||"")}</small>
+<p>الأختام: <b>${Number(c.stamps)||0} / 6</b></p>
+${(Number(c.stamps)||0)>=6?'<b>🎉 تستحق خصم 15%</b>':''}
+<div class="actions">
+<button onclick="changeStamp('${c.id}',1)">إضافة ختم +</button>
+<button onclick="changeStamp('${c.id}',-1)">إزالة ختم −</button>
+</div>
+</div>`).join("")||"لا يوجد زبائن";
 }
 
 function escapeHTML(s){
- return String(s).replace(/[&<>"']/g,c=>({
- "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
- })[c]);
+return String(s).replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+})[c]);
 }
 
 async function changeStamp(id,amount){
- const c=allCustomers.find(x=>x.id===id);
- if(!c)return;
- const next=Math.max(0,Math.min(6,(Number(c.stamps)||0)+amount));
- const {error}=await db.from("customers").update({stamps:next}).eq("id",id);
- if(error){alert("تعذر تعديل الأختام: "+error.message);return;}
- await loadCustomers();
+const c=allCustomers.find(x=>x.id===id);
+if(!c)return;
+
+const next=Math.max(0,Math.min(6,(Number(c.stamps)||0)+amount));
+
+const {error}=await db.from("customers")
+.update({stamps:next}).eq("id",id);
+
+if(error){
+alert("تعذر تعديل الأختام: "+error.message);
+return;
+}
+
+await loadCustomers();
 }
 
 async function signOut(){
- await db.auth.signOut();
- location.reload();
+if(refreshTimer)clearInterval(refreshTimer);
+await db.auth.signOut();
+location.reload();
 }
 
 db.auth.getSession().then(({data})=>{
- if(data.session)loadCustomers();
+if(data.session){
+loadCustomers();
+startAutoRefresh();
+}
 });
 </script>
 </body>
