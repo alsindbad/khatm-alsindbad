@@ -14,11 +14,14 @@ h1{margin:0 0 10px}
 main{max-width:430px;margin:25px auto;padding:15px}
 .card{background:white;border-radius:18px;padding:22px;box-shadow:0 4px 18px #0001}
 input{width:100%;padding:15px;margin:8px 0;border:1px solid #ddd;border-radius:10px;font-size:16px}
-button{width:100%;padding:15px;background:#7b2638;color:white;border:0;border-radius:10px;font-size:18px;margin-top:12px}
+button{width:100%;padding:15px;background:#7b2638;color:white;border:0;border-radius:10px;font-size:17px;margin-top:12px}
+button:disabled{opacity:.6}
 .stamps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0}
-.stamp{border:2px dashed #b58b82;border-radius:50%;height:78px;width:78px;margin:auto;display:flex;align-items:center;justify-content:center;color:#7b2638;font-weight:bold}
+.stamp{border:2px dashed #b58b82;border-radius:50%;height:78px;width:78px;margin:auto;display:flex;align-items:center;justify-content:center;color:#7b2638;font-weight:bold;font-size:13px}
+.stamp.filled{background:#7b2638;color:white;border-style:solid}
 .note{color:#765d60;font-size:14px;line-height:1.8}
 #message{margin-top:15px;overflow-wrap:anywhere;font-size:14px;line-height:1.8}
+#result{display:none;margin-top:22px}
 </style>
 </head>
 <body>
@@ -26,69 +29,156 @@ button{width:100%;padding:15px;background:#7b2638;color:white;border:0;border-ra
 <h1>ختم السندباد</h1>
 <p>كل زيارة بتقرّبك من مكافأتك ❤️</p>
 </header>
+
 <main>
 <div class="card">
 <h2>أهلاً وسهلاً فيكِ</h2>
-<p class="note">سجّلي بياناتك للانضمام إلى برنامج ختم السندباد</p>
-<input id="name" placeholder="الاسم">
+<p class="note">أول مرة؟ سجّلي اسمك ورقم تلفونك.<br>مسجلة من قبل؟ اكتبي رقم تلفونك لمعرفة أختامك.</p>
+
+<input id="name" placeholder="الاسم - للتسجيل أول مرة">
 <input id="phone" type="tel" placeholder="رقم الهاتف">
-<button id="registerBtn" onclick="register()">تسجيل</button>
+
+<button id="registerBtn" onclick="register()">تسجيل لأول مرة</button>
+<button id="checkBtn" onclick="checkStamps()">اعرف أختامي</button>
+
 <div id="message"></div>
+
+<div id="result">
 <hr style="border:0;border-top:1px solid #eee;margin:25px 0">
-<h3>بطاقة الأختام</h3>
-<div class="stamps">
-<div class="stamp">ختم 1</div>
-<div class="stamp">ختم 2</div>
-<div class="stamp">ختم 3</div>
-<div class="stamp">ختم 4</div>
-<div class="stamp">ختم 5</div>
-<div class="stamp">ختم 6</div>
+<h3 id="welcome"></h3>
+<h3>بطاقة أختامك</h3>
+<div class="stamps" id="stampList"></div>
+<h3 id="count"></h3>
+<p class="note" id="reward"></p>
 </div>
+
+<hr style="border:0;border-top:1px solid #eee;margin:25px 0">
 <p class="note">
 كل فاتورة بقيمة 15 دينار أو أكثر تمنحكِ ختماً واحداً.<br>
 بعد جمع 6 أختام، احصلي على خصم 15% على فاتورتك التالية.
 </p>
 </div>
 </main>
+
 <script>
 const db = supabase.createClient(
   "https://gsnywtezkdgoazfcrmhr.supabase.co",
   "sb_publishable_FAnSFtouonZIogNQ11Ya9Q_x18Yfft0"
 );
 
+const message = document.getElementById("message");
+const result = document.getElementById("result");
+
 async function register(){
   const name = document.getElementById("name").value.trim();
   const phone = document.getElementById("phone").value.trim();
-  const message = document.getElementById("message");
-  const btn = document.getElementById("registerBtn");
 
   if(!name || !phone){
     message.textContent = "يرجى إدخال الاسم ورقم الهاتف.";
     return;
   }
 
-  btn.disabled = true;
-  btn.textContent = "جاري التسجيل...";
+  setBusy(true);
   message.textContent = "";
+  result.style.display = "none";
 
-  try {
-    const { error } = await db.from("customers").insert({
-      name: name,
-      phone: phone,
-      stamps: 0
+  try{
+    const {error} = await db.from("customers").insert({
+      name:name,
+      phone:phone,
+      stamps:0
     });
 
-    if(error) throw error;
+    if(error){
+      if(error.code === "23505"){
+        message.textContent = "هذا الرقم مسجل من قبل ❤️ استخدمي زر اعرف أختامي.";
+      }else{
+        throw error;
+      }
+      return;
+    }
 
-    message.textContent = "تم التسجيل بنجاح ❤️ أهلاً بكِ في ختم السندباد";
     document.getElementById("name").value = "";
-    document.getElementById("phone").value = "";
-  } catch(error) {
-    message.textContent = "خطأ التسجيل: " + error.message;
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "تسجيل";
+    message.textContent = "تم التسجيل بنجاح ❤️ أهلاً بكِ في ختم السندباد.";
+    await loadStamps(phone);
+  }catch(error){
+    message.textContent = "تعذر التسجيل: " + error.message;
+  }finally{
+    setBusy(false);
   }
+}
+
+async function checkStamps(){
+  const phone = document.getElementById("phone").value.trim();
+
+  if(!phone){
+    message.textContent = "اكتبي رقم تلفونك أولاً.";
+    return;
+  }
+
+  setBusy(true);
+  message.textContent = "";
+  result.style.display = "none";
+
+  try{
+    await loadStamps(phone);
+  }catch(error){
+    message.textContent = "تعذر عرض الأختام: " + error.message;
+  }finally{
+    setBusy(false);
+  }
+}
+
+async function loadStamps(phone){
+  const {data,error} = await db.rpc("check_customer_stamps",{
+    p_phone:phone
+  });
+
+  if(error) throw error;
+
+  const customer = Array.isArray(data) ? data[0] : data;
+
+  if(!customer){
+    message.textContent = "ما لقينا حساب بهذا الرقم. تأكدي من الرقم أو سجّلي أول مرة.";
+    result.style.display = "none";
+    return;
+  }
+
+  // تدعم نتيجة الدالة القديمة التي ترجع الاسم والأختام،
+  // ونتيجة الدالة الجديدة التي ترجع عدد الأختام فقط.
+  const stamps = Math.max(0,Math.min(6,Number(
+    typeof customer === "number" ? customer : customer.stamps
+  ) || 0));
+
+  const customerName = customer.customer_name || "";
+
+  document.getElementById("welcome").textContent =
+    customerName ? "أهلاً " + customerName + " ❤️" : "أهلاً بكِ ❤️";
+
+  const list = document.getElementById("stampList");
+  list.innerHTML = "";
+
+  for(let i=1;i<=6;i++){
+    const div = document.createElement("div");
+    div.className = "stamp" + (i<=stamps ? " filled" : "");
+    div.textContent = i<=stamps ? "❤️ ختم " + i : "ختم " + i;
+    list.appendChild(div);
+  }
+
+  document.getElementById("count").textContent =
+    "معكِ " + stamps + " من 6 أختام";
+
+  document.getElementById("reward").textContent =
+    stamps>=6
+    ? "مبروك! استحقيتِ خصم 15% على فاتورتك التالية 🎉"
+    : "باقيلك " + (6-stamps) + " أختام لتحصلي على خصم 15% ❤️";
+
+  result.style.display = "block";
+}
+
+function setBusy(busy){
+  document.getElementById("registerBtn").disabled = busy;
+  document.getElementById("checkBtn").disabled = busy;
 }
 </script>
 </body>
