@@ -22,15 +22,20 @@ small{color:#765d60}
 #message{overflow-wrap:anywhere;line-height:1.7}
 .latest{background:#f8edf0;padding:5px 8px;border-radius:6px;color:#7b2638;font-size:12px}
 .discount{background:#28734b}
+.delete{background:#c62828;width:auto;padding:7px 13px;margin:0;font-weight:bold}
+.customer-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.add-button{background:#28734b}
 </style>
 </head>
 <body>
+
 <header>
 <h2>ختم السندباد</h2>
 <p>لوحة الإدارة</p>
 </header>
 
 <main>
+
 <div class="card" id="login">
 <h3>دخول الإدارة</h3>
 <input id="email" type="email" placeholder="البريد الإلكتروني">
@@ -40,14 +45,24 @@ small{color:#765d60}
 </div>
 
 <div id="dashboard" hidden>
+
+<div class="card">
+<h3>إضافة زبونة جديدة</h3>
+<input id="newName" placeholder="اسم الزبونة">
+<input id="newPhone" type="tel" placeholder="رقم الهاتف">
+<button class="add-button" onclick="addCustomer()">+ إضافة زبونة</button>
+</div>
+
 <div class="card">
 <h3>الزبائن</h3>
 <small>آخر زبونة مسحت QR تظهر أول القائمة</small>
 <input id="search" placeholder="ابحث بالاسم أو رقم الهاتف" oninput="renderCustomers()">
 <div id="customers"></div>
 </div>
+
 <button onclick="signOut()">تسجيل خروج</button>
 </div>
+
 </main>
 
 <script>
@@ -113,22 +128,33 @@ const list=allCustomers.filter(c=>
 
 document.getElementById("customers").innerHTML=list.map((c,i)=>{
 const stamps=Number(c.stamps)||0;
+
 return `
 <div class="customer">
-${i===0?'<span class="latest">آخر مسح QR</span><br><br>':''}
-<b>${escapeHTML(c.name||"بدون اسم")}</b><br>
+
+<div class="customer-head">
+<b>${escapeHTML(c.name||"بدون اسم")}</b>
+<button class="delete" onclick="deleteCustomer('${c.id}')">X</button>
+</div>
+
+${i===0?'<br><span class="latest">آخر مسح QR</span><br>':''}
+
 <small>${escapeHTML(c.phone||"")}</small>
+
 <p>الأختام: <b>${stamps} / 6</b></p>
+
 ${stamps>=6?`
 <p>🎉 تستحق خصم 15%</p>
 <button class="discount" onclick="useDiscount('${c.id}')">
 استخدام خصم 15%
 </button>
 `:''}
+
 <div class="actions">
 <button onclick="changeStamp('${c.id}',1)">إضافة ختم +</button>
 <button onclick="changeStamp('${c.id}',-1)">إزالة ختم −</button>
 </div>
+
 </div>`;
 }).join("")||"لا يوجد زبائن";
 }
@@ -137,6 +163,61 @@ function escapeHTML(s){
 return String(s).replace(/[&<>"']/g,c=>({
 "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
 })[c]);
+}
+
+async function addCustomer(){
+const name=document.getElementById("newName").value.trim();
+const phone=document.getElementById("newPhone").value.trim();
+
+if(!name||!phone){
+alert("أدخل اسم الزبونة ورقم الهاتف.");
+return;
+}
+
+const {error}=await db.from("customers").insert({
+name:name,
+phone:phone,
+stamps:0
+});
+
+if(error){
+if(error.code==="23505"){
+alert("هذا الرقم مسجل من قبل.");
+}else{
+alert("تعذرت إضافة الزبونة: "+error.message);
+}
+return;
+}
+
+document.getElementById("newName").value="";
+document.getElementById("newPhone").value="";
+
+alert("تمت إضافة الزبونة بنجاح ❤️");
+await loadCustomers();
+}
+
+async function deleteCustomer(id){
+const c=allCustomers.find(x=>x.id===id);
+if(!c)return;
+
+const confirmed=confirm(
+"هل أنت متأكد من حذف الزبونة؟\n"+
+(c.name||"بدون اسم")+" - "+(c.phone||"")+
+"\n\nسيتم حذف بياناتها وأختامها نهائياً."
+);
+
+if(!confirmed)return;
+
+const {error}=await db.from("customers")
+.delete().eq("id",id);
+
+if(error){
+alert("تعذر حذف الزبونة: "+error.message);
+return;
+}
+
+alert("تم حذف الزبونة بنجاح.");
+await loadCustomers();
 }
 
 async function changeStamp(id,amount){
@@ -191,5 +272,6 @@ startAutoRefresh();
 }
 });
 </script>
+
 </body>
 </html>
