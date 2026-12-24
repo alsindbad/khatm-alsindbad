@@ -22,6 +22,9 @@ button:disabled{opacity:.6}
 .note{color:#765d60;font-size:14px;line-height:1.8}
 #message{margin-top:15px;overflow-wrap:anywhere;font-size:14px;line-height:1.8}
 #result{display:none;margin-top:22px}
+#registerArea{display:none}
+#linkArea{display:none}
+#accountArea{display:none}
 </style>
 </head>
 <body>
@@ -33,19 +36,31 @@ button:disabled{opacity:.6}
 <main>
 <div class="card">
 <h2>أهلاً وسهلاً فيكِ</h2>
-<p class="note">أول مرة؟ سجّلي اسمك ورقم تلفونك.<br>مسجلة من قبل؟ اكتبي رقم تلفونك لمعرفة أختامك.</p>
+<p class="note">بطاقتك الإلكترونية من السندباد ❤️</p>
 
-<input id="name" placeholder="الاسم - للتسجيل أول مرة">
+<div id="registerArea">
+<p class="note">أول مرة؟ سجّلي بياناتك للانضمام.</p>
+<input id="name" placeholder="الاسم">
 <input id="phone" type="tel" placeholder="رقم الهاتف">
+<button id="registerBtn" onclick="register()">تسجيل</button>
+</div>
 
-<button id="registerBtn" onclick="register()">تسجيل لأول مرة</button>
-<button id="checkBtn" onclick="checkStamps()">اعرف أختامي</button>
+<div id="linkArea">
+<p class="note">إذا كنتِ مسجلة من قبل، أدخلي رقمك مرة واحدة لربط بطاقتك بهذا الجهاز.</p>
+<input id="linkPhone" type="tel" placeholder="رقم الهاتف المسجل">
+<button id="linkBtn" onclick="linkAccount()">ربط بطاقتي</button>
+</div>
+
+<div id="accountArea">
+<p class="note">بطاقتك محفوظة على هذا الجهاز ❤️</p>
+<button id="refreshBtn" onclick="loadSavedStamps()">تحديث الأختام</button>
+</div>
 
 <div id="message"></div>
 
 <div id="result">
 <hr style="border:0;border-top:1px solid #eee;margin:25px 0">
-<h3 id="welcome"></h3>
+<h3 id="welcome">أهلاً بكِ ❤️</h3>
 <h3>بطاقة أختامك</h3>
 <div class="stamps" id="stampList"></div>
 <h3 id="count"></h3>
@@ -66,120 +81,169 @@ const db = supabase.createClient(
   "sb_publishable_FAnSFtouonZIogNQ11Ya9Q_x18Yfft0"
 );
 
+const STORAGE_KEY = "alsindbad_customer_phone";
+
 const message = document.getElementById("message");
 const result = document.getElementById("result");
 
-async function register(){
-  const name = document.getElementById("name").value.trim();
-  const phone = document.getElementById("phone").value.trim();
+function showArea(area){
+  document.getElementById("registerArea").style.display =
+    area === "register" ? "block" : "none";
+  document.getElementById("linkArea").style.display =
+    area === "link" ? "block" : "none";
+  document.getElementById("accountArea").style.display =
+    area === "account" ? "block" : "none";
+}
 
-  if(!name || !phone){
-    message.textContent = "يرجى إدخال الاسم ورقم الهاتف.";
+function setBusy(busy){
+  ["registerBtn","linkBtn","refreshBtn"].forEach(id=>{
+    const btn=document.getElementById(id);
+    if(btn) btn.disabled=busy;
+  });
+}
+
+async function getStamps(phone){
+  const {data,error}=await db.rpc("check_customer_stamps",{
+    p_phone:phone
+  });
+
+  if(error) throw error;
+
+  if(data===null || data===undefined){
+    throw new Error("لم يتم العثور على البطاقة.");
+  }
+
+  const stamps=Math.max(0,Math.min(6,Number(data)));
+
+  if(!Number.isFinite(stamps)){
+    throw new Error("تعذر قراءة عدد الأختام.");
+  }
+
+  return stamps;
+}
+
+function displayStamps(stamps){
+  const list=document.getElementById("stampList");
+  list.innerHTML="";
+
+  for(let i=1;i<=6;i++){
+    const div=document.createElement("div");
+    div.className="stamp"+(i<=stamps?" filled":"");
+    div.textContent=i<=stamps?"❤️ ختم "+i:"ختم "+i;
+    list.appendChild(div);
+  }
+
+  document.getElementById("count").textContent=
+    "معكِ "+stamps+" من 6 أختام";
+
+  document.getElementById("reward").textContent=
+    stamps>=6
+    ? "مبروك! استحقيتِ خصم 15% على فاتورتك التالية 🎉"
+    : "باقيلك "+(6-stamps)+" أختام لتحصلي على خصم 15% ❤️";
+
+  result.style.display="block";
+}
+
+async function loadSavedStamps(){
+  const phone=localStorage.getItem(STORAGE_KEY);
+
+  if(!phone){
+    showArea("link");
+    message.textContent="اربطي بطاقتك برقمك مرة واحدة.";
     return;
   }
 
   setBusy(true);
-  message.textContent = "";
-  result.style.display = "none";
+  message.textContent="جاري تحميل أختامك...";
+  result.style.display="none";
 
   try{
-    const {error} = await db.from("customers").insert({
+    const stamps=await getStamps(phone);
+    displayStamps(stamps);
+    showArea("account");
+    message.textContent="";
+  }catch(error){
+    message.textContent="تعذر تحميل البطاقة: "+error.message;
+  }finally{
+    setBusy(false);
+  }
+}
+
+async function register(){
+  const name=document.getElementById("name").value.trim();
+  const phone=document.getElementById("phone").value.trim();
+
+  if(!name || !phone){
+    message.textContent="يرجى إدخال الاسم ورقم الهاتف.";
+    return;
+  }
+
+  setBusy(true);
+  message.textContent="جاري التسجيل...";
+  result.style.display="none";
+
+  try{
+    const {error}=await db.from("customers").insert({
       name:name,
       phone:phone,
       stamps:0
     });
 
     if(error){
-      if(error.code === "23505"){
-        message.textContent = "هذا الرقم مسجل من قبل ❤️ استخدمي زر اعرف أختامي.";
-      }else{
-        throw error;
+      if(error.code==="23505"){
+        message.textContent="هذا الرقم مسجل من قبل. استخدمي ربط بطاقتي.";
+        return;
       }
-      return;
+      throw error;
     }
 
-    document.getElementById("name").value = "";
-    message.textContent = "تم التسجيل بنجاح ❤️ أهلاً بكِ في ختم السندباد.";
-    await loadStamps(phone);
+    localStorage.setItem(STORAGE_KEY,phone);
+    showArea("account");
+    document.getElementById("name").value="";
+    document.getElementById("phone").value="";
+
+    message.textContent="تم التسجيل بنجاح ❤️";
+    await loadSavedStamps();
+
   }catch(error){
-    message.textContent = "تعذر التسجيل: " + error.message;
+    message.textContent="تعذر التسجيل: "+error.message;
   }finally{
     setBusy(false);
   }
 }
 
-async function checkStamps(){
-  const phone = document.getElementById("phone").value.trim();
+async function linkAccount(){
+  const phone=document.getElementById("linkPhone").value.trim();
 
   if(!phone){
-    message.textContent = "اكتبي رقم تلفونك أولاً.";
+    message.textContent="اكتبي رقم هاتفك أولاً.";
     return;
   }
 
   setBusy(true);
-  message.textContent = "";
-  result.style.display = "none";
+  message.textContent="جاري ربط البطاقة...";
 
   try{
-    await loadStamps(phone);
+    await getStamps(phone);
+    localStorage.setItem(STORAGE_KEY,phone);
+    document.getElementById("linkPhone").value="";
+    await loadSavedStamps();
   }catch(error){
-    message.textContent = "تعذر عرض الأختام: " + error.message;
+    message.textContent="تعذر ربط البطاقة. تأكدي من الرقم.";
   }finally{
     setBusy(false);
   }
 }
 
-async function loadStamps(phone){
-  const {data,error} = await db.rpc("check_customer_stamps",{
-    p_phone:phone
-  });
-
-  if(error) throw error;
-
-  const customer = Array.isArray(data) ? data[0] : data;
-
-  if(!customer){
-    message.textContent = "ما لقينا حساب بهذا الرقم. تأكدي من الرقم أو سجّلي أول مرة.";
-    result.style.display = "none";
-    return;
+(function start(){
+  if(localStorage.getItem(STORAGE_KEY)){
+    showArea("account");
+    loadSavedStamps();
+  }else{
+    showArea("register");
+    message.textContent="";
   }
-
-  // تدعم نتيجة الدالة القديمة التي ترجع الاسم والأختام،
-  // ونتيجة الدالة الجديدة التي ترجع عدد الأختام فقط.
-  const stamps = Math.max(0,Math.min(6,Number(
-    typeof customer === "number" ? customer : customer.stamps
-  ) || 0));
-
-  const customerName = customer.customer_name || "";
-
-  document.getElementById("welcome").textContent =
-    customerName ? "أهلاً " + customerName + " ❤️" : "أهلاً بكِ ❤️";
-
-  const list = document.getElementById("stampList");
-  list.innerHTML = "";
-
-  for(let i=1;i<=6;i++){
-    const div = document.createElement("div");
-    div.className = "stamp" + (i<=stamps ? " filled" : "");
-    div.textContent = i<=stamps ? "❤️ ختم " + i : "ختم " + i;
-    list.appendChild(div);
-  }
-
-  document.getElementById("count").textContent =
-    "معكِ " + stamps + " من 6 أختام";
-
-  document.getElementById("reward").textContent =
-    stamps>=6
-    ? "مبروك! استحقيتِ خصم 15% على فاتورتك التالية 🎉"
-    : "باقيلك " + (6-stamps) + " أختام لتحصلي على خصم 15% ❤️";
-
-  result.style.display = "block";
-}
-
-function setBusy(busy){
-  document.getElementById("registerBtn").disabled = busy;
-  document.getElementById("checkBtn").disabled = busy;
-}
+})();
 </script>
 </body>
 </html>
