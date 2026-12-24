@@ -30,7 +30,6 @@ button:disabled{opacity:.6}
 <h1>ختم السندباد</h1>
 <p>كل زيارة بتقرّبك من مكافأتك ❤️</p>
 </header>
-
 <main>
 <div class="card">
 <h2>أهلاً وسهلاً فيكِ</h2>
@@ -77,21 +76,59 @@ button:disabled{opacity:.6}
 
 <script>
 const db = supabase.createClient(
-  "https://gsnywtezkdgoazfcrmhr.supabase.co",
-  "sb_publishable_FAnSFtouonZIogNQ11Ya9Q_x18Yfft0"
+"https://gsnywtezkdgoazfcrmhr.supabase.co",
+"sb_publishable_FAnSFtouonZIogNQ11Ya9Q_x18Yfft0"
 );
 
 const STORAGE_KEY = "alsindbad_customer_phone";
 const message = document.getElementById("message");
 const result = document.getElementById("result");
 
+function getSavedPhone(){
+  try{
+    const saved=localStorage.getItem(STORAGE_KEY);
+    if(saved) return saved;
+  }catch(e){}
+
+  try{
+    const match=document.cookie.match(
+      new RegExp("(?:^|; )"+STORAGE_KEY+"=([^;]*)")
+    );
+    if(match) return decodeURIComponent(match[1]);
+  }catch(e){}
+
+  return null;
+}
+
+function savePhone(phone){
+  try{
+    localStorage.setItem(STORAGE_KEY,phone);
+  }catch(e){}
+
+  try{
+    document.cookie=STORAGE_KEY+"="+encodeURIComponent(phone)+
+      "; max-age=31536000; path=/; SameSite=Lax; Secure";
+  }catch(e){}
+
+  if(getSavedPhone()!==phone){
+    throw new Error("المتصفح لا يسمح بحفظ البطاقة. افتحي الرابط بمتصفح Chrome.");
+  }
+}
+
+function removeSavedPhone(){
+  try{localStorage.removeItem(STORAGE_KEY);}catch(e){}
+  try{
+    document.cookie=STORAGE_KEY+"=; max-age=0; path=/; SameSite=Lax; Secure";
+  }catch(e){}
+}
+
 function showArea(area){
-  document.getElementById("registerArea").style.display =
-    area==="register" ? "block":"none";
-  document.getElementById("linkArea").style.display =
-    area==="link" ? "block":"none";
-  document.getElementById("accountArea").style.display =
-    area==="account" ? "block":"none";
+  document.getElementById("registerArea").style.display=
+    area==="register"?"block":"none";
+  document.getElementById("linkArea").style.display=
+    area==="link"?"block":"none";
+  document.getElementById("accountArea").style.display=
+    area==="account"?"block":"none";
 }
 
 function showLink(){
@@ -143,22 +180,23 @@ function displayStamps(stamps){
 
   document.getElementById("reward").textContent=
     stamps>=6
-    ? "مبروك! استحقيتِ خصم 15% على فاتورتك التالية 🎉"
-    : "باقيلك "+(6-stamps)+" أختام لتحصلي على خصم 15% ❤️";
+    ?"مبروك! استحقيتِ خصم 15% على فاتورتك التالية 🎉"
+    :"باقيلك "+(6-stamps)+" أختام لتحصلي على خصم 15% ❤️";
 
   result.style.display="block";
 }
 
 async function loadSavedStamps(){
-  const phone=localStorage.getItem(STORAGE_KEY);
+  const phone=getSavedPhone();
 
   if(!phone){
-    showLink();
-    message.textContent="اربطي بطاقتك برقمك مرة واحدة.";
+    showRegister();
+    message.textContent="أهلاً فيكِ! سجّلي أو اربطي بطاقتك.";
     return;
   }
 
   setBusy(true);
+  showArea("account");
   message.textContent="جاري تحميل أختامك...";
   result.style.display="none";
 
@@ -170,7 +208,6 @@ async function loadSavedStamps(){
     }
 
     displayStamps(stamps);
-    showArea("account");
     message.textContent="";
   }catch(error){
     message.textContent="تعذر تحميل البطاقة: "+error.message;
@@ -207,10 +244,29 @@ async function register(){
       throw error;
     }
 
-    localStorage.setItem(STORAGE_KEY,phone);
+    // حفظ البطاقة فور نجاح التسجيل
+    try{
+      savePhone(phone);
+    }catch(saveError){
+      showArea("account");
+      displayStamps(0);
+      message.textContent=
+        "تم التسجيل بنجاح، لكن المتصفح لم يحفظ البطاقة. افتحي الرابط بمتصفح Chrome.";
+      return;
+    }
+
     showArea("account");
+    displayStamps(0);
     message.textContent="تم التسجيل بنجاح ❤️";
-    await loadSavedStamps();
+
+    // تحديث الأختام دون اعتبار فشله فشل تسجيل
+    try{
+      const stamps=await getStamps(phone);
+      if(stamps!==null) displayStamps(stamps);
+    }catch(refreshError){
+      message.textContent=
+        "تم تسجيلك بنجاح ❤️ يمكنكِ تحديث الأختام لاحقاً.";
+    }
 
   }catch(error){
     message.textContent="تعذر التسجيل: "+error.message;
@@ -238,7 +294,7 @@ async function linkAccount(){
       return;
     }
 
-    localStorage.setItem(STORAGE_KEY,phone);
+    savePhone(phone);
     document.getElementById("linkPhone").value="";
     showArea("account");
     displayStamps(stamps);
@@ -252,14 +308,14 @@ async function linkAccount(){
 }
 
 function changeDevice(){
-  localStorage.removeItem(STORAGE_KEY);
+  removeSavedPhone();
   result.style.display="none";
   showLink();
   message.textContent="أدخلي رقم الحساب الجديد لربطه بهذا الجهاز.";
 }
 
 (function start(){
-  if(localStorage.getItem(STORAGE_KEY)){
+  if(getSavedPhone()){
     showArea("account");
     loadSavedStamps();
   }else{
