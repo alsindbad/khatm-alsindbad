@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -5,7 +6,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>إدارة ختم السندباد</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#fbf7f1;color:#34252a;font-family:Arial}
@@ -20,10 +20,10 @@ button{border:0;background:#7b2638;color:white;cursor:pointer}
 .actions button{flex:1}
 small{color:#765d60}
 #message{overflow-wrap:anywhere;line-height:1.7}
-.latest{background:#f8edf0;padding:3px 8px;border-radius:6px;color:#7b2638;font-size:12px}
+.latest{background:#f8edf0;padding:5px 8px;border-radius:6px;color:#7b2638;font-size:12px}
+.discount{background:#28734b}
 </style>
 </head>
-
 <body>
 <header>
 <h2>ختم السندباد</h2>
@@ -42,7 +42,7 @@ small{color:#765d60}
 <div id="dashboard" hidden>
 <div class="card">
 <h3>الزبائن</h3>
-<small>آخر زبونة مسحت QR تظهر أول القائمة تلقائياً</small>
+<small>آخر زبونة مسحت QR تظهر أول القائمة</small>
 <input id="search" placeholder="ابحث بالاسم أو رقم الهاتف" oninput="renderCustomers()">
 <div id="customers"></div>
 </div>
@@ -90,10 +90,8 @@ return;
 }
 
 allCustomers=data||[];
-
 document.getElementById("login").hidden=true;
 document.getElementById("dashboard").hidden=false;
-
 renderCustomers();
 }
 
@@ -113,18 +111,26 @@ const list=allCustomers.filter(c=>
 (c.phone||"").includes(q)
 );
 
-document.getElementById("customers").innerHTML=list.map((c,i)=>`
+document.getElementById("customers").innerHTML=list.map((c,i)=>{
+const stamps=Number(c.stamps)||0;
+return `
 <div class="customer">
 ${i===0?'<span class="latest">آخر مسح QR</span><br><br>':''}
 <b>${escapeHTML(c.name||"بدون اسم")}</b><br>
 <small>${escapeHTML(c.phone||"")}</small>
-<p>الأختام: <b>${Number(c.stamps)||0} / 6</b></p>
-${(Number(c.stamps)||0)>=6?'<b>🎉 تستحق خصم 15%</b>':''}
+<p>الأختام: <b>${stamps} / 6</b></p>
+${stamps>=6?`
+<p>🎉 تستحق خصم 15%</p>
+<button class="discount" onclick="useDiscount('${c.id}')">
+استخدام خصم 15%
+</button>
+`:''}
 <div class="actions">
 <button onclick="changeStamp('${c.id}',1)">إضافة ختم +</button>
 <button onclick="changeStamp('${c.id}',-1)">إزالة ختم −</button>
 </div>
-</div>`).join("")||"لا يوجد زبائن";
+</div>`;
+}).join("")||"لا يوجد زبائن";
 }
 
 function escapeHTML(s){
@@ -147,6 +153,28 @@ alert("تعذر تعديل الأختام: "+error.message);
 return;
 }
 
+await loadCustomers();
+}
+
+async function useDiscount(id){
+const c=allCustomers.find(x=>x.id===id);
+if(!c || Number(c.stamps)<6)return;
+
+const confirmed=confirm(
+"هل استخدمت الزبونة خصم 15% فعلاً؟\nسيتم تصفير أختامها وبدء دورة جديدة."
+);
+
+if(!confirmed)return;
+
+const {error}=await db.from("customers")
+.update({stamps:0}).eq("id",id);
+
+if(error){
+alert("تعذر استخدام الخصم: "+error.message);
+return;
+}
+
+alert("تم استخدام الخصم بنجاح ❤️\nبدأت الزبونة دورة أختام جديدة.");
 await loadCustomers();
 }
 
