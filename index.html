@@ -112,7 +112,7 @@ function setBusy(busy){
   });
 }
 
-/* حفظ الرقم بأكثر من طريقة، بدون تعطيل فتح البطاقة */
+/* حفظ الرقم بأكثر من طريقة */
 function getSavedPhone(){
   try{
     const value=localStorage.getItem(STORAGE_KEY);
@@ -268,7 +268,8 @@ async function register(){
     const {error}=await db.from("customers").insert({
       name:name,
       phone:phone,
-      stamps:0
+      stamps:0,
+      last_seen_at:new Date().toISOString()
     });
 
     if(error){
@@ -279,9 +280,18 @@ async function register(){
       throw error;
     }
 
+    /* تحديث وقت الدخول من قاعدة البيانات */
+    let stamps=0;
+    try{
+      const latestStamps=await getStamps(phone);
+      if(latestStamps!==null) stamps=latestStamps;
+    }catch(e){
+      /* التسجيل ناجح حتى لو تعذر تحديث الوقت عبر RPC */
+    }
+
     const saved=savePhone(phone);
     showArea("account");
-    displayStamps(0);
+    displayStamps(stamps);
     updateStorageMessage(saved);
     message.textContent="تم التسجيل بنجاح ❤️";
 
@@ -305,7 +315,6 @@ async function linkAccount(){
   result.style.display="none";
 
   try{
-    /* نتحقق من الرقم أولاً */
     const stamps=await getStamps(phone);
 
     if(stamps===null){
@@ -313,7 +322,6 @@ async function linkAccount(){
       return;
     }
 
-    /* فشل الحفظ لا يمنع عرض البطاقة */
     const saved=savePhone(phone);
 
     document.getElementById("linkPhone").value="";
