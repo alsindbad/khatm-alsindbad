@@ -1,0 +1,124 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إدارة ختم السندباد</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fbf7f1;color:#34252a;font-family:Arial}
+header{background:#7b2638;color:white;padding:22px;text-align:center}
+main{max-width:650px;margin:22px auto;padding:15px}
+.card{background:white;padding:18px;border-radius:15px;margin-bottom:15px;box-shadow:0 3px 12px #0001}
+input,button{width:100%;padding:13px;margin:7px 0;border-radius:9px;font-size:16px}
+input{border:1px solid #ddd}
+button{border:0;background:#7b2638;color:white;cursor:pointer}
+.customer{border-top:1px solid #eee;padding:15px 0}
+.actions{display:flex;gap:8px}
+.actions button{flex:1}
+small{color:#765d60}
+#message{overflow-wrap:anywhere;line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+<h2>ختم السندباد</h2>
+<p>لوحة الإدارة</p>
+</header>
+<main>
+<div class="card" id="login">
+<h3>دخول الإدارة</h3>
+<input id="email" type="email" placeholder="البريد الإلكتروني">
+<input id="password" type="password" placeholder="كلمة المرور">
+<button onclick="signIn()">دخول</button>
+<div id="message"></div>
+</div>
+
+<div id="dashboard" hidden>
+<div class="card">
+<h3>الزبائن</h3>
+<input id="search" placeholder="ابحث بالاسم أو رقم الهاتف" oninput="renderCustomers()">
+<div id="customers"></div>
+</div>
+<button onclick="signOut()">تسجيل خروج</button>
+</div>
+</main>
+<script>
+const db = supabase.createClient(
+"https://gsnywtezkdgoazfcrmhr.supabase.co",
+"sb_publishable_FAnSFtouonZIogNQ11Ya9Q_x18Yfft0"
+);
+
+let allCustomers=[];
+
+async function signIn(){
+ const msg=document.getElementById("message");
+ msg.textContent="جاري الدخول...";
+ const {error}=await db.auth.signInWithPassword({
+  email:document.getElementById("email").value.trim(),
+  password:document.getElementById("password").value
+ });
+ if(error){msg.textContent="خطأ الدخول: "+error.message;return;}
+ await loadCustomers();
+}
+
+async function loadCustomers(){
+ const {data,error}=await db.from("customers")
+ .select("id,name,phone,stamps,created_at")
+ .order("created_at",{ascending:false});
+ if(error){
+  document.getElementById("message").textContent="خطأ تحميل الزبائن: "+error.message;
+  return;
+ }
+ allCustomers=data||[];
+ document.getElementById("login").hidden=true;
+ document.getElementById("dashboard").hidden=false;
+ renderCustomers();
+}
+
+function renderCustomers(){
+ const q=document.getElementById("search").value.trim().toLowerCase();
+ const list=allCustomers.filter(c=>
+  (c.name||"").toLowerCase().includes(q)||(c.phone||"").includes(q)
+ );
+ document.getElementById("customers").innerHTML=list.map(c=>`
+ <div class="customer">
+ <b>${escapeHTML(c.name||"بدون اسم")}</b><br>
+ <small>${escapeHTML(c.phone||"")}</small>
+ <p>الأختام: <b>${Number(c.stamps)||0} / 6</b></p>
+ ${(Number(c.stamps)||0)>=6?'<b>🎉 تستحق خصم 15%</b>':''}
+ <div class="actions">
+ <button onclick="changeStamp('${c.id}',1)">إضافة ختم +</button>
+ <button onclick="changeStamp('${c.id}',-1)">إزالة ختم −</button>
+ </div>
+ </div>`).join("")||"لا يوجد زبائن";
+}
+
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ })[c]);
+}
+
+async function changeStamp(id,amount){
+ const c=allCustomers.find(x=>x.id===id);
+ if(!c)return;
+ const next=Math.max(0,Math.min(6,(Number(c.stamps)||0)+amount));
+ const {error}=await db.from("customers").update({stamps:next}).eq("id",id);
+ if(error){alert("تعذر تعديل الأختام: "+error.message);return;}
+ await loadCustomers();
+}
+
+async function signOut(){
+ await db.auth.signOut();
+ location.reload();
+}
+
+db.auth.getSession().then(({data})=>{
+ if(data.session)loadCustomers();
+});
+</script>
+</body>
+</html>
