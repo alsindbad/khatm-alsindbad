@@ -15,16 +15,14 @@ main{max-width:430px;margin:25px auto;padding:15px}
 .card{background:white;border-radius:18px;padding:22px;box-shadow:0 4px 18px #0001}
 input{width:100%;padding:15px;margin:8px 0;border:1px solid #ddd;border-radius:10px;font-size:16px}
 button{width:100%;padding:15px;background:#7b2638;color:white;border:0;border-radius:10px;font-size:17px;margin-top:12px}
+button.secondary{background:#fff;color:#7b2638;border:1px solid #7b2638}
 button:disabled{opacity:.6}
 .stamps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0}
 .stamp{border:2px dashed #b58b82;border-radius:50%;height:78px;width:78px;margin:auto;display:flex;align-items:center;justify-content:center;color:#7b2638;font-weight:bold;font-size:13px}
 .stamp.filled{background:#7b2638;color:white;border-style:solid}
 .note{color:#765d60;font-size:14px;line-height:1.8}
 #message{margin-top:15px;overflow-wrap:anywhere;font-size:14px;line-height:1.8}
-#result{display:none;margin-top:22px}
-#registerArea{display:none}
-#linkArea{display:none}
-#accountArea{display:none}
+#result,#linkArea,#accountArea{display:none}
 </style>
 </head>
 <body>
@@ -39,28 +37,30 @@ button:disabled{opacity:.6}
 <p class="note">بطاقتك الإلكترونية من السندباد ❤️</p>
 
 <div id="registerArea">
-<p class="note">أول مرة؟ سجّلي بياناتك للانضمام.</p>
+<p class="note">أول مرة؟ سجّلي اسمك ورقم تلفونك.</p>
 <input id="name" placeholder="الاسم">
 <input id="phone" type="tel" placeholder="رقم الهاتف">
-<button id="registerBtn" onclick="register()">تسجيل</button>
+<button id="registerBtn" onclick="register()">تسجيل لأول مرة</button>
+<button class="secondary" onclick="showLink()">أنا مسجّلة من قبل</button>
 </div>
 
 <div id="linkArea">
-<p class="note">إذا كنتِ مسجلة من قبل، أدخلي رقمك مرة واحدة لربط بطاقتك بهذا الجهاز.</p>
+<p class="note">أدخلي رقم تلفونك المسجّل لربط بطاقتك بهذا الجهاز مرة واحدة.</p>
 <input id="linkPhone" type="tel" placeholder="رقم الهاتف المسجل">
 <button id="linkBtn" onclick="linkAccount()">ربط بطاقتي</button>
+<button class="secondary" onclick="showRegister()">رجوع للتسجيل</button>
 </div>
 
 <div id="accountArea">
 <p class="note">بطاقتك محفوظة على هذا الجهاز ❤️</p>
 <button id="refreshBtn" onclick="loadSavedStamps()">تحديث الأختام</button>
+<button class="secondary" onclick="changeDevice()">تغيير الحساب على هذا الجهاز</button>
 </div>
 
 <div id="message"></div>
 
 <div id="result">
 <hr style="border:0;border-top:1px solid #eee;margin:25px 0">
-<h3 id="welcome">أهلاً بكِ ❤️</h3>
 <h3>بطاقة أختامك</h3>
 <div class="stamps" id="stampList"></div>
 <h3 id="count"></h3>
@@ -82,17 +82,28 @@ const db = supabase.createClient(
 );
 
 const STORAGE_KEY = "alsindbad_customer_phone";
-
 const message = document.getElementById("message");
 const result = document.getElementById("result");
 
 function showArea(area){
   document.getElementById("registerArea").style.display =
-    area === "register" ? "block" : "none";
+    area==="register" ? "block":"none";
   document.getElementById("linkArea").style.display =
-    area === "link" ? "block" : "none";
+    area==="link" ? "block":"none";
   document.getElementById("accountArea").style.display =
-    area === "account" ? "block" : "none";
+    area==="account" ? "block":"none";
+}
+
+function showLink(){
+  showArea("link");
+  result.style.display="none";
+  message.textContent="";
+}
+
+function showRegister(){
+  showArea("register");
+  result.style.display="none";
+  message.textContent="";
 }
 
 function setBusy(busy){
@@ -108,18 +119,12 @@ async function getStamps(phone){
   });
 
   if(error) throw error;
+  if(data===null || data===undefined) return null;
 
-  if(data===null || data===undefined){
-    throw new Error("لم يتم العثور على البطاقة.");
-  }
+  const value=Number(Array.isArray(data)?data[0]:data);
+  if(!Number.isFinite(value)) return null;
 
-  const stamps=Math.max(0,Math.min(6,Number(data)));
-
-  if(!Number.isFinite(stamps)){
-    throw new Error("تعذر قراءة عدد الأختام.");
-  }
-
-  return stamps;
+  return Math.max(0,Math.min(6,value));
 }
 
 function displayStamps(stamps){
@@ -148,7 +153,7 @@ async function loadSavedStamps(){
   const phone=localStorage.getItem(STORAGE_KEY);
 
   if(!phone){
-    showArea("link");
+    showLink();
     message.textContent="اربطي بطاقتك برقمك مرة واحدة.";
     return;
   }
@@ -159,6 +164,11 @@ async function loadSavedStamps(){
 
   try{
     const stamps=await getStamps(phone);
+
+    if(stamps===null){
+      throw new Error("لم يتم العثور على البطاقة.");
+    }
+
     displayStamps(stamps);
     showArea("account");
     message.textContent="";
@@ -191,7 +201,7 @@ async function register(){
 
     if(error){
       if(error.code==="23505"){
-        message.textContent="هذا الرقم مسجل من قبل. استخدمي ربط بطاقتي.";
+        message.textContent="هذا الرقم مسجّل من قبل. اضغطي أنا مسجّلة من قبل.";
         return;
       }
       throw error;
@@ -199,9 +209,6 @@ async function register(){
 
     localStorage.setItem(STORAGE_KEY,phone);
     showArea("account");
-    document.getElementById("name").value="";
-    document.getElementById("phone").value="";
-
     message.textContent="تم التسجيل بنجاح ❤️";
     await loadSavedStamps();
 
@@ -224,15 +231,31 @@ async function linkAccount(){
   message.textContent="جاري ربط البطاقة...";
 
   try{
-    await getStamps(phone);
+    const stamps=await getStamps(phone);
+
+    if(stamps===null){
+      message.textContent="ما لقينا حساب بهذا الرقم. تأكدي من الرقم.";
+      return;
+    }
+
     localStorage.setItem(STORAGE_KEY,phone);
     document.getElementById("linkPhone").value="";
-    await loadSavedStamps();
+    showArea("account");
+    displayStamps(stamps);
+    message.textContent="تم ربط بطاقتك بنجاح ❤️";
+
   }catch(error){
-    message.textContent="تعذر ربط البطاقة. تأكدي من الرقم.";
+    message.textContent="تعذر ربط البطاقة: "+error.message;
   }finally{
     setBusy(false);
   }
+}
+
+function changeDevice(){
+  localStorage.removeItem(STORAGE_KEY);
+  result.style.display="none";
+  showLink();
+  message.textContent="أدخلي رقم الحساب الجديد لربطه بهذا الجهاز.";
 }
 
 (function start(){
@@ -241,7 +264,6 @@ async function linkAccount(){
     loadSavedStamps();
   }else{
     showArea("register");
-    message.textContent="";
   }
 })();
 </script>
