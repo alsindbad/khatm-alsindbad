@@ -1,80 +1,95 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#7b2638">
 <title>ختم السندباد</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#fbf7f1;color:#302326;font-family:Arial,sans-serif}
-header{text-align:center;padding:30px 15px;background:#7b2638;color:white}
-.logo{width:65px;height:65px;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;margin:auto;font-size:35px}
-header h1{margin:12px 0 5px}
-header p{margin:0;color:#f3dfe1}
-main{max-width:430px;margin:25px auto;padding:0 16px}
-.card{background:white;border:1px solid #eadde0;border-radius:20px;padding:22px;box-shadow:0 5px 20px #42202a0c}
-h2{text-align:center;color:#7b2638;margin-top:0}
-.description{text-align:center;line-height:1.8;color:#77666a}
-.stamps{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin:25px 0}
-.stamp{aspect-ratio:1;border:2px dashed #c7a8ad;border-radius:50%;display:grid;place-items:center;color:#b9a4a7;font-size:25px}
-.stamp.filled{background:#7b2638;color:white;border:2px solid #7b2638}
-.reward{text-align:center;background:#fbf0f0;border-radius:13px;padding:15px;color:#7b2638;line-height:1.8}
-label{display:block;margin:14px 0 7px;font-weight:bold}
-input{width:100%;padding:14px;border:1px solid #ddcdd0;border-radius:10px;font-size:16px;background:#fff}
-button{width:100%;padding:15px;border:0;border-radius:11px;background:#7b2638;color:white;font-size:17px;font-weight:bold;margin-top:18px}
-button:active{opacity:.8}
-footer{text-align:center;padding:25px;color:#927e82;font-size:13px}
-#message{text-align:center;margin-top:12px;color:#7b2638}
+body{margin:0;background:#fbf7f1;color:#34252a;font-family:Arial,sans-serif;text-align:center}
+header{background:#7b2638;color:white;padding:30px 15px}
+h1{margin:0 0 10px;font-size:30px}
+main{max-width:430px;margin:25px auto;padding:20px}
+.card{background:white;border-radius:18px;padding:24px;box-shadow:0 4px 18px #00000010}
+input{width:100%;padding:15px;margin:8px 0;border:1px solid #ddd;border-radius:10px;font-size:16px;text-align:right}
+button{width:100%;padding:15px;background:#7b2638;color:white;border:0;border-radius:10px;font-size:18px;margin-top:12px}
+.stamps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0}
+.stamp{border:2px dashed #b58b82;border-radius:50%;height:78px;width:78px;margin:auto;display:flex;align-items:center;justify-content:center;color:#7b2638;font-weight:bold}
+.note{color:#765d60;font-size:14px;line-height:1.8}
+#message{margin-top:15px;line-height:1.8}
 </style>
 </head>
 <body>
 <header>
-<div class="logo">س</div>
 <h1>ختم السندباد</h1>
-<p>كل عملية شراء تقرّبك من مكافأتك ❤️</p>
+<p>كل زيارة بتقرّبك من مكافأتك ❤️</p>
 </header>
+
 <main>
-<section class="card">
-<h2>بطاقتك الإلكترونية</h2>
-<p class="description">اجمعي أختامك مع كل فاتورة بقيمة 15 دينار أو أكثر.</p>
-<div class="stamps" id="stamps"></div>
-<div class="reward">
-<strong>🎁 مكافأتك</strong><br>
-بعد جمع 6 أختام، احصلي على خصم 15% على فاتورتك التالية.
-</div>
-</section>
-<section class="card" style="margin-top:20px">
-<h2>إنشاء بطاقتي</h2>
-<p class="description">سجّلي بياناتك للانضمام إلى برنامج ختم السندباد.</p>
-<form id="register">
-<label for="name">الاسم</label>
-<input id="name" required placeholder="اكتبي اسمك">
-<label for="phone">رقم الهاتف</label>
-<input id="phone" required type="tel" placeholder="07XXXXXXXX">
-<button type="submit">إنشاء بطاقتي</button>
-</form>
+<div class="card">
+<h2>أهلاً وسهلاً فيكِ</h2>
+<p class="note">سجّلي بياناتك للانضمام إلى برنامج ختم السندباد</p>
+
+<input id="name" placeholder="الاسم">
+<input id="phone" type="tel" placeholder="رقم الهاتف">
+
+<button onclick="register()">تسجيل</button>
+
 <div id="message"></div>
-</section>
+
+<hr style="border:0;border-top:1px solid #eee;margin:25px 0">
+
+<h3>بطاقة الأختام</h3>
+<div class="stamps">
+<div class="stamp">ختم 1</div>
+<div class="stamp">ختم 2</div>
+<div class="stamp">ختم 3</div>
+<div class="stamp">ختم 4</div>
+<div class="stamp">ختم 5</div>
+<div class="stamp">ختم 6</div>
+</div>
+
+<p class="note">
+كل فاتورة بقيمة 15 دينار أو أكثر تمنحكِ ختماً واحداً.<br>
+بعد جمع 6 أختام، احصلي على خصم 15% على فاتورتك التالية.
+</p>
+</div>
 </main>
-<footer>السندباد للأحذية والشنط ❤️</footer>
+
 <script>
-const stamps=document.getElementById('stamps');
-for(let i=0;i<6;i++){
- const item=document.createElement('div');
- item.className='stamp';
- item.textContent='★';
- stamps.appendChild(item);
+const SUPABASE_URL = "https://gsnywtezkdgoazfcrmhr.supabase.co";
+const SUPABASE_KEY = "sb_publishable_FAnSFtouonZIogNQ11Ya9Q_x18Yfft0";
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+async function register(){
+  const name = document.getElementById("name").value.trim();
+  const phone = document.getElementById("phone").value.trim();
+  const message = document.getElementById("message");
+
+  if(!name || !phone){
+    message.textContent = "يرجى إدخال الاسم ورقم الهاتف";
+    return;
+  }
+
+  message.textContent = "جاري التسجيل...";
+
+  const {error} = await db.from("customers").insert({
+    name: name,
+    phone: phone,
+    stamps: 0
+  });
+
+  if(error){
+    message.textContent = "تعذر التسجيل حالياً. حاول مرة ثانية.";
+    return;
+  }
+
+  message.textContent = "تم تسجيلك بنجاح ❤️ أهلاً بكِ في ختم السندباد";
+  document.getElementById("name").value = "";
+  document.getElementById("phone").value = "";
 }
-document.getElementById('register').addEventListener('submit',function(e){
- e.preventDefault();
- const name=document.getElementById('name').value.trim();
- const phone=document.getElementById('phone').value.trim();
- if(!name||!phone)return;
- document.getElementById('message').textContent=
- 'أهلاً '+name+' ❤️ تم استلام بياناتك في هذه النسخة التجريبية.';
-});
 </script>
 </body>
 </html>
